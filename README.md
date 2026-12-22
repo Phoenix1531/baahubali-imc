@@ -1,27 +1,29 @@
 # Level Baahubali
 
-**Climb the waterfall. Fall down. Get up. Try again.**
+**A waterfall nobody has climbed. A girl above the clouds. And a game that is very, very good at making you fall.**
 
-▶ **Play now: [level-baahubali.live](https://level-baahubali.live)**, free in your browser with no sign-up and no download.
+▶ **[Play now at level-baahubali.live](https://level-baahubali.live)**: free, in your browser, no sign-up, no download.
+🎬 **[Watch the 90-second trailer](https://vimeo.com/1257381169)**
 
-![Level Baahubali start screen](docs/screenshots/start.webp)
+[![Watch the Level Baahubali trailer](docs/screenshots/trailer.webp)](https://vimeo.com/1257381169)
 
-## What is this game?
+## The game in 20 seconds
 
-**Level Baahubali** is a simple game you play in your browser.
+You are **Shiva**. Every day you try to climb the giant waterfall. Every day you fall. Then one morning you see **Avantika**, somewhere above the clouds, and falling stops being a reason to quit.
 
-You play as **Shiva**, a young man who wants to climb a giant waterfall to reach **Avantika**, the woman he saw above the clouds. Each level is a single screen: walk, jump, and reach the glowing gate.
+Each level is **one screen with one rule: reach the glowing gate.** Sounds easy. It isn't. The floor drops away. Spikes pop up the moment you relax. The gate runs off. A ceiling comes down to say hello.
 
-But the levels play tricks on you. The floor can drop away, spikes can pop up, the gate can run away. When you fall, the level starts again right away. You remember the trick, and you try once more.
+Fall, and you're back **in half a second**. No lives. No game over. No loading screen. Just you, the trick you now know about, and **one more try**.
 
-## What is the game for?
+## Why you won't stop at one level
 
-The game is about **not giving up**.
+- 🧩 **Every level hides a trick.** Spot it, beat it, grin. Every trick is fair and has a small hint, if you look closely.
+- ⚡ **Retries are instant.** Failing costs one second, so "one more try" is always too tempting.
+- 💀 **The game counts your deaths.** Your friends will want to beat your number. Share your score in one tap.
+- 🌫️ **New levels rise out of the mist every midnight.** The level map ends in a giant **?**.
+- 🦋 **Nobody knows what waits at the top.** Not even Shiva. The only way to find out is to climb.
 
-- **Each level beats you first.** That is part of the plan, not a mistake.
-- **Calm, steady focus is what gets you through.** Speed and luck don't.
-- **Every try teaches you something.** Each one is a small win for patience.
-- **New levels appear every day.** Nobody knows what waits at the top of the waterfall.
+**Think you can clear Level 1 on your first try? [Prove it.](https://level-baahubali.live)**
 
 ---
 
@@ -112,14 +114,14 @@ Levels 13–17 release one per day after launch. What happens after 17? Nobody k
 
 ## Why I made this
 
-I have **ADHD**. Fast, loud, high-stimulation games like Valorant are too much for me. They leave my head buzzing and make it harder to focus afterwards.
+I have **ADHD**. Fast, loud games like Valorant are fun for about twenty minutes, and then my head feels like a browser with 47 tabs open.
 
-What helps me is the opposite: **simple games with one clear goal**, where the only way forward is to stay calm, stay consistent and keep trying. *Level Baahubali* is the game I wanted for that:
+What actually helps me focus is the opposite: **a simple screen, one clear goal, and a challenge that only patience can beat.** I couldn't find one that also felt exciting, so I built it:
 
-- **One goal at a time:** a single screen, a single gate and no clutter.
-- **No rush:** a timer is shown, but nothing hurries you. Mistakes cost one second, not your progress.
-- **Small, steady wins:** each trick you figure out is a step up the waterfall.
-- **A daily habit:** a few new levels each day is easier to come back to than a marathon session.
+- **One goal at a time:** a single screen, a single gate, no clutter.
+- **No rush:** a timer is shown, but nothing hurries you. A mistake costs one second, never your progress.
+- **Small, steady wins:** every trick you figure out is one step up the waterfall.
+- **A daily habit:** a few new levels a day is easier to come back to than a marathon session.
 
 Built for **LARPATHON** (22 Dec 2026), whose theme was *"Turn your real problem into a playable game"*:
 
@@ -267,6 +269,12 @@ During development, most levels were also played by a scripted bot pressing the 
 - **Art:** all art was newly generated with **ChatGPT image generation** from written prompts, then cut, tiled and converted to WebP. That covers the Shiva sprites, Avantika, the backgrounds, the platform textures, the portrait, the start, fall and win screens, and the story panels. No film frames or official assets were used.
 - **Sound:** synthesized in code, with no music or film soundtrack.
 - **Code:** written with AI pair-programming assistance (Claude Code).
+
+## Ready to climb?
+
+The waterfall is waiting, and the mist lifts a little more every midnight.
+
+▶ **[Play Level Baahubali](https://level-baahubali.live)** · 🎬 **[Watch the trailer](https://vimeo.com/1257381169)**
 
 ## Fan-game note
 
