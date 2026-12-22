@@ -1,23 +1,37 @@
 # Level Baahubali
 
-**Every level lies. Nobody knows what waits at the top.**
+**Climb the waterfall. Fall down. Get up. Try again.**
 
-▶ **Play now: [level-baahubali.live](https://level-baahubali.live)**, free in the browser with no sign-up or download.
+▶ **Play now: [level-baahubali.live](https://level-baahubali.live)**, free in your browser with no sign-up and no download.
 
 ![Level Baahubali start screen](docs/screenshots/start.webp)
 
-> A troll platformer about not giving up. Shiva climbs an endless waterfall to reach the woman he glimpsed above it, and every level is built to make you fail first and win on the next try.
+## What is this game?
+
+**Level Baahubali** is a simple game you play in your browser.
+
+You play as **Shiva**, a young man who wants to climb a giant waterfall to reach **Avantika**, the woman he saw above the clouds. Each level is a single screen: walk, jump, and reach the glowing gate.
+
+But the levels play tricks on you. The floor can drop away, spikes can pop up, the gate can run away. When you fall, the level starts again right away. You remember the trick, and you try once more.
+
+## What is the game for?
+
+The game is about **not giving up**.
+
+- **Each level beats you first.** That is part of the plan, not a mistake.
+- **Calm, steady focus is what gets you through.** Speed and luck don't.
+- **Every try teaches you something.** Each one is a small win for patience.
+- **New levels appear every day.** Nobody knows what waits at the top of the waterfall.
 
 ---
 
 ## Contents
 
-- [The pitch](#the-pitch)
-- [Hackathon](#hackathon)
 - [Screenshots](#screenshots)
 - [How to play](#how-to-play)
 - [Features](#features)
 - [The levels](#the-levels)
+- [Why I made this](#why-i-made-this)
 - [Tech stack](#tech-stack)
 - [Architecture](#architecture)
 - [Project structure](#project-structure)
@@ -29,36 +43,6 @@
 - [Fan-game note](#fan-game-note)
 
 ---
-
-## The pitch
-
-**The problem.** Most of us quit after failing a few times at something hard: a skill, an exam, a goal that seems out of reach.
-
-**The game.** In *Level Baahubali*, failing is the mechanic. Floors drop, spikes wake up and gates run away. You die in a second, retry instantly, learn the trick, and climb on. Shiva has a reason to keep going, and so do you: nobody knows what is at the top.
-
-## Hackathon
-
-Built for **LARPATHON** (22 Dec 2026, 11:45 AM to 6:00 PM IST).
-
-- **Theme:** "Turn your real problem into a playable game."
-- **Organisers' guidance:** pick one clear idea and a rule anyone understands in seconds, and give players a reason to say "one more try". Small 2D browser games like Wordle, 2048 and The Password Game are good models.
-
-How we answered it:
-
-| Brief | Level Baahubali |
-|---|---|
-| A real problem | Giving up after repeated failure. Every level fails you first, on purpose. |
-| How you face it | Retry instantly, learn the trap and adapt. Traps are the same every time, so persistence always pays. |
-| One rule, understood in seconds | Reach the glowing gate. Don't trust the level. |
-| Reason for "one more try" | Death costs half a second. The death counter and timer invite a better run. |
-| Reason to come back tomorrow | New levels emerge from the mist each day, with a countdown. Avantika's story has no ending yet. |
-| Playable in the browser | A static Next.js site plus one tiny API route, on Cloudflare at **level-baahubali.live**. |
-
-**Inspiration:**
-- **Level Devil:** single-screen troll traps you can learn.
-- **Getting Over It:** stubborn persistence.
-- **Candy Crush:** a long map of numbered levels.
-- ***Baahubali: The Beginning*:** the waterfall and its characters.
 
 ## Screenshots
 
@@ -84,7 +68,7 @@ How we answered it:
 
 **The game**
 - **17 handcrafted single-screen levels** in three chapters: the Rainforest, the Waterfall Face and Above the Canopy.
-- **A data-driven trap engine:**
+- **Lots of different tricks:**
   - floors that collapse
   - spikes that pop up
   - gates that run away, and a fake one
@@ -96,9 +80,9 @@ How we answered it:
   - wind gusts
   - reversed controls
   - platforms that slide out from under you
-- **Retries under half a second:** a hit-stop and burst on death, then straight back in.
-- **Tight controls:** a coyote-time jump buffer, variable jump height and fair hitboxes.
-- **Feedback:** dust on jump, landing and running, a camera kick when a trap fires, and a glowing gate.
+- **Instant retries:** fall, and you are back in under half a second.
+- **Controls that feel fair:** jumps register even if you press a little early or late, tap for a small hop, hold for a big jump.
+- **Little touches:** dust when you jump and land, a shake when a trap goes off, and a glowing gate to aim for.
 
 **Story and suspense**
 - **Story intro:** six illustrated panels with narration and dialogue tell newcomers who Shiva is, why he climbs, and who he saw above the falls. It plays before level 1 on a first visit, can be skipped, and can be replayed from **STORY**.
@@ -113,7 +97,7 @@ How we answered it:
 **Polish**
 - **Painted art:** characters, backgrounds, platform textures and story panels, all served as WebP (about 1 MB for the whole game).
 - **Synthesized sound:** effects and a waterfall ambience made with the Web Audio API, with no audio files, and a mute toggle.
-- **Works anywhere:** a heroic gold title, a glassy HUD and plaque buttons that scale from phones to 4K. The empty bars around the game show the art blurred.
+- **Looks good on any screen:** from phones to big monitors.
 - **Light anti-cheat:** saves are sealed. Cleared levels must be in order and released, with plausible times. Closing the tab mid-level counts as a death.
 
 ## The levels
@@ -125,6 +109,33 @@ How we answered it:
 | **Above the Canopy** | 11 Backwards Day · 12 Double Bluff · 13 Gusty · 14 Gatekeeper · 15 Rug Pull · 16 Everything Moves · 17 The Mist |
 
 Levels 13–17 release one per day after launch. What happens after 17? Nobody knows.
+
+## Why I made this
+
+I have **ADHD**. Fast, loud, high-stimulation games like Valorant are too much for me. They leave my head buzzing and make it harder to focus afterwards.
+
+What helps me is the opposite: **simple games with one clear goal**, where the only way forward is to stay calm, stay consistent and keep trying. *Level Baahubali* is the game I wanted for that:
+
+- **One goal at a time:** a single screen, a single gate and no clutter.
+- **No rush:** a timer is shown, but nothing hurries you. Mistakes cost one second, not your progress.
+- **Small, steady wins:** each trick you figure out is a step up the waterfall.
+- **A daily habit:** a few new levels each day is easier to come back to than a marathon session.
+
+Built for **LARPATHON** (22 Dec 2026), whose theme was *"Turn your real problem into a playable game"*:
+
+| The brief asks | Level Baahubali |
+|---|---|
+| A real problem | Over-stimulating games make focusing harder for me (ADHD). I needed something calm that rewards patience. |
+| How you face it | Stay calm, notice the trick, try again. Every trap works the same way each time, so steady effort always wins. |
+| One clear rule | Reach the glowing gate. |
+| A reason for "one more try" | Falling costs a second. You always feel one try away. |
+| A reason to come back | New levels appear each day, and the story of what's at the top isn't finished. |
+
+**Inspiration:**
+- **Level Devil:** simple levels with surprises.
+- **Getting Over It:** trying again and again.
+- **Candy Crush:** a map of levels to climb.
+- ***Baahubali: The Beginning*:** the waterfall and its characters.
 
 ## Tech stack
 
