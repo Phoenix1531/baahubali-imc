@@ -43,9 +43,9 @@ function solvable(l: Level) {
   const objs = finalLayout(l);
   const spikes = objs.filter((o) => o.kind === 'spike' && !o.down);
   // standable surfaces, cut where spikes sit on them
-  let surfaces: { x0: number; x1: number; y: number }[] = objs
-    .filter((o) => o.kind === 'solid' || o.kind === 'branch')
-    .map((o) => ({ x0: o.x, x1: o.x + o.w + (o.range ?? 0), y: o.y }));
+  let surfaces: { x0: number; x1: number; y: number; palm?: boolean }[] = objs
+    .filter((o) => o.kind === 'solid' || o.kind === 'branch' || o.kind === 'palm')
+    .map((o) => ({ x0: o.x, x1: o.x + o.w + (o.range ?? 0), y: o.y, palm: o.kind === 'palm' }));
   for (const s of spikes) {
     surfaces = surfaces.flatMap((f) =>
       f.y !== s.y + s.h || s.x >= f.x1 || s.x + s.w <= f.x0 ? [f] : [{ ...f, x1: s.x }, { ...f, x0: s.x + s.w }].filter((g) => g.x1 - g.x0 > 10),
@@ -57,6 +57,7 @@ function solvable(l: Level) {
   const reach = (a: (typeof surfaces)[number], b: (typeof surfaces)[number]) => {
     const up = a.y - b.y;
     const gap = Math.max(0, b.x0 - a.x1, a.x0 - b.x1);
+    if (a.palm) return up <= 240 && gap <= 380; // a palm crown flings you either way
     if (up > 80) return false;
     return gap <= (up < 0 ? 200 : up > 40 ? 120 : 150);
   };

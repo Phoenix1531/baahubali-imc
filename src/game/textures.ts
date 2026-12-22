@@ -123,6 +123,21 @@ export function createTextures(scene: Phaser.Scene) {
     }
   });
 
+  // coconut palm (56×96), drawn from the crown down; LevelScene stretches it to the palm's height
+  make(scene, 'palm', 56, 96, (g) => {
+    for (let y = 8; y < 96; y += 8) {
+      const x = 28 + Math.round(Math.sin(y / 30) * 2); // a lazy curve in the trunk
+      g.fillStyle(0x7a5a36).fillRect(x - 3, y, 6, 8);
+      g.fillStyle(0x5a3f22).fillRect(x - 3, y + 7, 6, 1);
+    }
+    g.fillStyle(0x3f7a2e)
+      .fillTriangle(28, 6, 0, 20, 12, 12).fillTriangle(28, 8, 4, 26, 14, 12)
+      .fillTriangle(28, 6, 56, 20, 44, 12).fillTriangle(28, 8, 52, 26, 42, 12)
+      .fillTriangle(28, 6, 14, 0, 22, 8).fillTriangle(28, 6, 42, 0, 34, 8);
+    g.fillStyle(0x6aa84a).fillTriangle(28, 6, 2, 19, 14, 11).fillTriangle(28, 6, 54, 19, 42, 11);
+    g.fillStyle(0x5a3a1c).fillCircle(25, 11, 3).fillCircle(31, 11, 3).fillCircle(28, 14, 3);
+  });
+
   // hazards
   make(scene, 'boulder', 40, 40, (g) => {
     g.fillStyle(0x4a443c).fillCircle(20, 20, 19);

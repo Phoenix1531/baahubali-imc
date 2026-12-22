@@ -22,6 +22,7 @@ Fall, and you're back **in half a second**. No lives. No game over. No loading s
 - 💀 **The game counts your deaths.** Your friends will want to beat your number. Share your score in one tap.
 - 🌫️ **New levels rise out of the mist every midnight.** The level map ends in a giant **?**.
 - 🦋 **Nobody knows what waits at the top.** Not even Shiva. The only way to find out is to climb.
+- 🏔️ **Reach the top, carve your name.** Everyone who makes it gets a place in the **Summit Hall**, with the date they got there.
 
 **Think you can clear Level 1 on your first try? [Prove it.](https://level-baahubali.live)**
 
@@ -69,8 +70,9 @@ Fall, and you're back **in half a second**. No lives. No game over. No loading s
 ## Features
 
 **The game**
-- **17 handcrafted single-screen levels** in three chapters: the Rainforest, the Waterfall Face and Above the Canopy.
+- **18 handcrafted single-screen levels** in three chapters: the Rainforest, the Waterfall Face and Above the Canopy.
 - **Lots of different tricks:**
+  - a coconut-palm catapult (from *Baahubali 2*): land on it facing the wrong way and it flings you the wrong way
   - floors that collapse
   - spikes that pop up
   - gates that run away, and a fake one
@@ -90,9 +92,10 @@ Fall, and you're back **in half a second**. No lives. No game over. No loading s
 - **Story intro:** six illustrated panels with narration and dialogue tell newcomers who Shiva is, why he climbs, and who he saw above the falls. It plays before level 1 on a first visit, can be skipped, and can be replayed from **STORY**.
 - **Avantika:** she appears only at chapter ends. She never says what is at the top.
 - **The mist:** the level map ends in a "?". *Nobody knows what waits above the clouds.*
+- **The Summit Hall:** clear the highest level released so far and you see what's up there (it stays secret) and carve your name. The hall on the start screen lists every climber with the level they reached and the date. As new levels are released, the top moves up and climbers can climb again.
 
 **Reasons to come back**
-- **Daily releases:** levels 1–12 are open at launch, and one more emerges every day at midnight IST, with live countdowns. The day comes from the server, so changing the device clock doesn't unlock anything.
+- **Daily releases:** levels 1–13 are open at launch, and one more emerges every day at midnight IST, with live countdowns. The day comes from the server, so changing the device clock doesn't unlock anything.
 - **Progress:** deaths and best time are saved for each level, plus a lifetime death count ("Levels cleared X / ??").
 - **Sharing:** a one-tap share, e.g. `Level 5 "Don't Look Down" cleared · 💀 23 · ⏱ 0:41`, with a link back to the game.
 
@@ -106,11 +109,11 @@ Fall, and you're back **in half a second**. No lives. No game over. No loading s
 
 | Chapter | Levels |
 |---|---|
-| **The Rainforest** | 1 Hello, Shiva · 2 Polite Spikes · 3 Trust Issues · 4 The Shy Gate · 5 Don't Look Down |
-| **The Waterfall Face** | 6 Branch Manager · 7 Three Lies · 8 High Tide · 9 Leap of Faith · 10 Heads Up |
-| **Above the Canopy** | 11 Backwards Day · 12 Double Bluff · 13 Gusty · 14 Gatekeeper · 15 Rug Pull · 16 Everything Moves · 17 The Mist |
+| **The Rainforest** | 1 Hello, Shiva · 2 Polite Spikes · 3 Trust Issues · 4 Coconut Catapult · 5 The Shy Gate · 6 Don't Look Down |
+| **The Waterfall Face** | 7 Branch Manager · 8 Three Lies · 9 High Tide · 10 Leap of Faith · 11 Heads Up |
+| **Above the Canopy** | 12 Backwards Day · 13 Double Bluff · 14 Gusty · 15 Gatekeeper · 16 Rug Pull · 17 Everything Moves · 18 The Mist |
 
-Levels 13–17 release one per day after launch. What happens after 17? Nobody knows.
+Levels 14–18 release one per day after launch. What happens after 18? Nobody knows.
 
 ## Why I made this
 
@@ -148,7 +151,7 @@ Built for **LARPATHON** (22 Dec 2026), whose theme was *"Turn your real problem 
 | Hosting | **Cloudflare Workers** via **OpenNext** (`@opennextjs/cloudflare`, `wrangler`) |
 | Fonts | Cinzel (title), Cormorant Garamond, Oswald, Caveat Brush via `next/font` |
 | Sound | Web Audio API, synthesized at runtime |
-| Storage | `localStorage` (sealed save), with no accounts and no database |
+| Storage | `localStorage` (sealed save) for progress, **Cloudflare D1** for the Summit Hall; no accounts |
 | Tests | Node's built-in test runner (`node --test`) on the TypeScript sources |
 
 ## Architecture
@@ -185,15 +188,18 @@ src/
     globals.css              all styling
     icon.svg                 favicon
     api/today/route.ts       server day, so release timing can't be faked
+    api/summit/route.ts      Summit Hall: list climbers, carve a name (checks the sealed save on the server)
   game/
     LevelScene.ts            the engine: player, traps, effects, death and clear
-    levels.ts                the 17 levels as data, chapters, release schedule
+    levels.ts                the 18 levels as data, chapters, release schedule
+    summit.ts                what counts as the top today, name rules
     story.ts                 the story intro script
     save.ts                  sealed progress, unlock and release rules
     textures.ts              code-drawn fallback art
     sfx.ts                   synthesized sound effects and ambience
     createGame.ts            Phaser config
-tests/                       level solvability, save rules, and the legacy prototype
+tests/                       level solvability, save rules, summit rules, and the legacy prototype
+migrations/                  D1 schema for the Summit Hall
 public/assets/               game art (WebP) + manifest.json (see its README)
 art-src/                     full-size originals of the art
 docs/screenshots/            images used in this README
@@ -215,7 +221,7 @@ npm test           # level solvability, save and anti-cheat rules
 npm run build      # production build
 ```
 
-No environment variables are needed. The legacy AI director reads an optional `GROQ_API_KEY` (see `.env.example`), but the current game doesn't use it.
+No environment variables are needed. For the Summit Hall locally, create the local D1 table once with `npx wrangler d1 migrations apply level-baahubali --local`. The legacy AI director reads an optional `GROQ_API_KEY` (see `.env.example`), but the current game doesn't use it.
 
 ## Deploy (Cloudflare)
 
@@ -223,6 +229,8 @@ The site runs on Cloudflare Workers through OpenNext:
 
 ```bash
 npx wrangler login     # once
+npx wrangler d1 create level-baahubali                        # once; put its id in wrangler.jsonc
+npx wrangler d1 migrations apply level-baahubali --remote    # once per new migration
 npm run preview        # build and run the Worker locally
 npm run deploy         # build and deploy (config: wrangler.jsonc, open-next.config.ts)
 ```

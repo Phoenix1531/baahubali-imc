@@ -14,6 +14,8 @@ export const ZOOM = 2; // canvas is 1920×1080 showing the 960×540 level, so pa
 const SHIVA_H = 64;
 const AVANTIKA_H = 96;
 const RETRY_MS = 450;
+const FLING = { vx: 380, vy: -640, bend: 35, bendMs: 250 }; // palm catapult launch; normal air drag still applies
+const PAD_H = 10; // standable crown on top of a palm
 
 // Optional painted art: entries in public/assets/manifest.json load from public/assets; anything missing is code-drawn.
 const GAME_ART = ['shiva-idle', 'shiva-run1', 'shiva-run2', 'shiva-jump', 'avantika', 'rock', 'branch', 'mrock', 'bg-mid', 'portrait'];
@@ -38,15 +40,16 @@ const QUIPS = [
 
 // Avantika only appears at chapter ends, and never says what is at the top.
 const CHAPTER_LINES: Record<number, string> = {
-  5: 'Higher, Shiva. What waits above the clouds… you will have to see for yourself.',
-  10: 'The mist is thicker up here. Even I do not remember what is at the top.',
-  12: 'The mist closes in for tonight. Come back when it thins, Shiva. I will be higher.',
-  17: 'You came this far. The rest of the mountain is still being written.',
+  6: 'Higher, Shiva. What waits above the clouds… you will have to see for yourself.',
+  11: 'The mist is thicker up here. Even I do not remember what is at the top.',
+  13: 'The mist closes in for tonight. Come back when it thins, Shiva. I will be higher.',
+  18: 'You came this far. The rest of the mountain is still being written.',
 };
 
 type State = 'idle' | 'play' | 'dead' | 'clear' | 'encounter';
 type Thing = Phaser.GameObjects.TileSprite | Phaser.GameObjects.Image;
 type Body = Phaser.Physics.Arcade.Body;
+type Palm = { tree: Phaser.GameObjects.Container; pad: Thing; h: number };
 
 interface InitData {
   level?: number;
@@ -77,6 +80,8 @@ export class LevelScene extends Phaser.Scene {
   private leaves?: Phaser.GameObjects.Particles.ParticleEmitter;
   private gusting = false;
   private endEncounter?: () => void;
+  private palms: Palm[] = [];
+  private flung: 'held' | 'air' | null = null; // on a bending palm, then flying: input is ignored until landing
 
   constructor() {
     super('level');
@@ -100,6 +105,8 @@ export class LevelScene extends Phaser.Scene {
     this.leaves = undefined;
     this.gusting = false;
     this.endEncounter = undefined;
+    this.palms = [];
+    this.flung = null;
     this.counted = false;
     this.lastTick = 0;
     this.elapsed = 0;
@@ -160,7 +167,10 @@ export class LevelScene extends Phaser.Scene {
     this.player.setCollideWorldBounds(true).setMaxVelocity(PLAYER.moveSpeed, PLAYER.maxFallSpeed).setDepth(6);
     this.physics.add.collider(this.player, solids, (_p, o) => {
       const body = this.player.body;
-      if (body.touching.down || body.blocked.down) this.standingOn = (o as Thing).name;
+      if (!(body.touching.down || body.blocked.down)) return;
+      this.standingOn = (o as Thing).name;
+      const palm = this.palms.find((p) => p.pad === o);
+      if (palm && this.flung !== 'held' && this.state === 'play') this.catapult(palm);
     });
     this.physics.add.overlap(this.player, spikes, (_p, s) => (s as Thing).visible && this.die('spike'));
     this.physics.add.overlap(this.player, exits, (_p, e) => (e as Thing).visible && !(e as Thing).getData('moving') && this.clear(e as Thing));
@@ -208,6 +218,13 @@ export class LevelScene extends Phaser.Scene {
       this.tweens.add({ targets: t, alpha: 0.72, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); // the gate breathes
       (t.body as Body).setSize(16, 40);
       this.add.particles(0, 0, 'butterfly', { follow: t, lifespan: 1400, frequency: 380, speed: { min: 6, max: 18 }, scale: 0.5, alpha: { start: 1, end: 0 }, emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(-16, -30, 32, 50) } as Phaser.Types.GameObjects.Particles.EmitZoneData }).setDepth(5);
+    } else if (o.kind === 'palm') {
+      // the tree is scenery that follows its crown pad, so traps can move, hide and show palms like anything else
+      const tree = this.add.container(o.x + o.w / 2, o.y + o.h, [this.add.image(0, 0, 'palm').setOrigin(0.5, 1).setDisplaySize(56, o.h + 6)]);
+      tree.setDepth(2).setVisible(!o.hidden);
+      t = this.add.image(o.x + o.w / 2, o.y + PAD_H / 2, '__DEFAULT').setDisplaySize(o.w, PAD_H); // transparent
+      solids.add(t);
+      this.palms.push({ tree, pad: t, h: o.h });
     } else if (o.kind === 'reverse') {
       this.mirrors.push(new Phaser.Geom.Rectangle(o.x, o.y, o.w, o.h));
       this.add.rectangle(o.x + o.w / 2, o.y + o.h / 2, o.w, o.h, 0x8a4dff, 0.14).setDepth(1);
@@ -233,6 +250,33 @@ export class LevelScene extends Phaser.Scene {
       this.add.graphics().fillGradientStyle(0x86b4d6, 0x86b4d6, 0x2f4a3a, 0x2f4a3a, 1).fillRect(0, 0, W, H);
     }
     this.add.rectangle(W / 2, H / 2, W, H, 0x0b1a14, 0.22); // keeps the level readable on the painting
+  }
+
+  // Bend the palm the way Shiva faces, holding him on the crown, then snap back and fling him the other way.
+  private catapult(p: Palm) {
+    this.flung = 'held';
+    const dir = this.player.flipX ? -1 : 1;
+    const body = this.player.body;
+    const pad = p.pad.body as Body;
+    body.setVelocity(0, 0).setAcceleration(0, 0).setAllowGravity(false);
+    pad.enable = false; // he sinks with the bending crown; the pad would shove him back up
+    play('crack');
+    const hold = () => body.reset(p.tree.x + Math.sin(p.tree.rotation) * p.h, p.tree.y - Math.cos(p.tree.rotation) * p.h - SHIVA_H / 2);
+    this.tweens.add({
+      targets: p.tree, angle: FLING.bend * dir, duration: FLING.bendMs, ease: 'Sine.out', onUpdate: hold,
+      onComplete: () => {
+        this.tweens.add({ targets: p.tree, angle: 0, duration: 160, ease: 'Back.out' });
+        this.time.delayedCall(200, () => (pad.enable = p.pad.visible));
+        if (this.state !== 'play') return;
+        hold();
+        this.flung = 'air';
+        this.lastGrounded = -1e9; // no coyote jump off the crown mid-fling
+        this.player.setMaxVelocity(FLING.vx, PLAYER.maxFallSpeed);
+        body.setAllowGravity(true).setVelocity(-dir * FLING.vx, FLING.vy);
+        this.dust.explode(8, this.player.x, body.bottom);
+        play('jump');
+      },
+    });
   }
 
   private holds(t: Trap) {
@@ -301,6 +345,7 @@ export class LevelScene extends Phaser.Scene {
     }
     const dt = delta / 1000;
     const body = this.player.body;
+    for (const p of this.palms) p.tree.setPosition(p.pad.x, p.pad.y - PAD_H / 2 + p.h).setVisible(p.pad.visible);
     const elapsed = (this.elapsed += delta);
     if (!this.counted && (elapsed > 1000 || body.velocity.x !== 0 || body.velocity.y < 0)) {
       this.counted = true;
@@ -318,6 +363,7 @@ export class LevelScene extends Phaser.Scene {
       this.waterSurface!.setY(this.water.y - 300).tilePositionX += 1;
       if (body.bottom > this.water.y - 300 + 10) return this.die('water');
     }
+    if (this.flung === 'held') return;
 
     const wind = this.level.wind;
     if (wind) {
@@ -331,6 +377,10 @@ export class LevelScene extends Phaser.Scene {
     }
 
     const onGround = body.blocked.down || body.touching.down;
+    if (this.flung === 'air' && onGround && body.velocity.y >= 0) {
+      this.flung = null;
+      this.player.setMaxVelocity(PLAYER.moveSpeed, PLAYER.maxFallSpeed);
+    }
     if (onGround) this.lastGrounded = time;
     else this.standingOn = null;
     if (onGround && !this.wasGrounded && this.prevVy > 260) {
@@ -344,8 +394,8 @@ export class LevelScene extends Phaser.Scene {
     if (onGround && body.touching.up) return this.die('crush');
 
     const mirrored = this.mirrors.some((r) => r.contains(this.player.x, this.player.y));
-    let left = k.left.isDown || k.a.isDown;
-    let right = k.right.isDown || k.d.isDown;
+    let left = !this.flung && (k.left.isDown || k.a.isDown);
+    let right = !this.flung && (k.right.isDown || k.d.isDown);
     if (mirrored) [left, right] = [right, left];
     const accel = onGround ? PLAYER.groundAcceleration : PLAYER.airAcceleration;
     body.setAccelerationX(left === right ? 0 : left ? -accel : accel);
@@ -360,7 +410,7 @@ export class LevelScene extends Phaser.Scene {
       play('jump');
     }
     const held = k.space.isDown || k.w.isDown || k.up.isDown;
-    if (!held && body.velocity.y < SHORT_HOP_VY) body.setVelocityY(SHORT_HOP_VY); // tap = short hop, hold = full jump
+    if (!held && !this.flung && body.velocity.y < SHORT_HOP_VY) body.setVelocityY(SHORT_HOP_VY); // tap = short hop, hold = full jump
     this.wasGrounded = onGround;
     this.prevVy = body.velocity.y;
     this.player.setTexture(!onGround ? 'shiva-jump' : Math.abs(body.velocity.x) > 20 ? (Math.floor(time / 120) % 2 ? 'shiva-run1' : 'shiva-run2') : 'shiva-idle');

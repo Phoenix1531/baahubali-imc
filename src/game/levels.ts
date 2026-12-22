@@ -1,10 +1,11 @@
 // Single-screen troll levels (Level Devil style). World is 960×540, y grows downward, ground top is y 470.
 // Jump reach (v −430, g 900): ~100 px up, ~200 px across on the flat. Keep steps ≤ 80 up and gaps ≤ 150
 // (≤ 110 when also rising 70+). Every trap is the same on every attempt, so each level can be learned.
+// A palm crown flings Shiva the opposite way he faces as he lands on it: ~230 px up, ~270 across.
 
 export interface Obj {
   id: string;
-  kind: 'solid' | 'branch' | 'spike' | 'exit' | 'water' | 'reverse';
+  kind: 'solid' | 'branch' | 'spike' | 'exit' | 'water' | 'reverse' | 'palm';
   x: number; // top-left
   y: number;
   w: number;
@@ -59,6 +60,8 @@ const ground = (x0: number, x1: number, id?: string) => solid(x0, GROUND, x1 - x
 const ledge = (x: number, y: number, w: number, id?: string) => solid(x, y, w, 20, id);
 const branch = (x: number, y: number, w: number, id: string): Obj => ({ id, kind: 'branch', x, y, w, h: 14 });
 const spikes = (x: number, y: number, w: number, id = `k${n++}`, extra: Partial<Obj> = {}): Obj => ({ id, kind: 'spike', x, y, w, h: 18, ...extra });
+// a coconut palm rooted at (x, floorY); only its crown (the top of the box) is standable
+const palm = (x: number, floorY: number, h = 90, id = `p${n++}`): Obj => ({ id, kind: 'palm', x: x - 28, y: floorY - h, w: 56, h });
 const exit = (x: number, floorY: number, id = 'exit'): Obj => ({ id, kind: 'exit', x, y: floorY - 72, w: 44, h: 72 });
 
 type LevelDef = Omit<Level, 'id'>;
@@ -96,6 +99,12 @@ const DEFS: LevelDef[] = [
       { when: { x: 292 }, targets: ['trust'], show: true },
       { when: { above: GROUND - 12 }, targets: ['sky'], show: true },
     ],
+  },
+  {
+    // Baahubali 2's coconut catapult: land on the palm facing the wall, it flings you back into the thorns.
+    // Walk past it and land facing left instead: it flings you up onto the wall.
+    name: 'Coconut Catapult', chapter: 0, releaseDay: 0, start: [60, GROUND],
+    objects: [ground(0, 640), spikes(160, GROUND - 18, 150), palm(470, GROUND, 70), solid(640, 245, 320), exit(880, 245)],
   },
   {
     name: 'The Shy Gate', chapter: 0, releaseDay: 0, start: [60, GROUND],

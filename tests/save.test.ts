@@ -55,7 +55,7 @@ test('the server day only moves forward and gates levels; locked ids fall back',
   assert.equal(noteServerDay(s, '2026-12-23').serverDay, '2026-12-25');
   assert.equal(noteServerDay(s, 'tomorrow').serverDay, '2026-12-25');
   assert.equal(allowedLevel(emptySave(), 15).id, 1);
-  for (const l of LEVELS.slice(0, 12)) s = recordClear(s, l.id, fast(l.id));
-  assert.equal(allowedLevel(s, 13).id, 13);
-  assert.equal(allowedLevel({ ...s, serverDay: LAUNCH }, 13).id, 12);
+  for (const l of LEVELS.slice(0, 13)) s = recordClear(s, l.id, fast(l.id));
+  assert.equal(allowedLevel(s, 14).id, 14);
+  assert.equal(allowedLevel({ ...s, serverDay: LAUNCH }, 14).id, 13);
 });

@@ -1,4 +1,7 @@
 import type { NextConfig } from 'next';
+import { initOpenNextCloudflareForDev } from '@opennextjs/cloudflare';
+
+initOpenNextCloudflareForDev(); // `next dev` gets the D1 binding (a local copy under .wrangler/)
 
 const nextConfig: NextConfig = {
   devIndicators: false, // keeps dev screenshots identical to the live site

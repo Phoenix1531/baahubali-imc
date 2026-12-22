@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type Phaser from 'phaser';
 import { CHAPTERS, LAUNCH, LEVELS, daysSince, isReleased, msUntilNextDay } from '@/game/levels';
-import { isUnlocked, loadSave, nextLevel, noteServerDay, saveSave, settleAbandonedTry, type Save } from '@/game/save';
+import { isUnlocked, loadSave, nextLevel, noteServerDay, rawSave, saveSave, settleAbandonedTry, type Save } from '@/game/save';
+import { topLevel } from '@/game/summit';
 import { play, setSound, soundOn } from '@/game/sfx';
 import { STORY, markStorySeen, storySeen } from '@/game/story';
 
@@ -53,6 +54,105 @@ function useTick(ms: number) {
     const t = setInterval(() => set((n) => n + 1), ms);
     return () => clearInterval(t);
   }, [ms]);
+}
+
+interface Hall {
+  count: number;
+  climbers: { name: string; level: number; firstAt: string; at: string }[];
+}
+const CLIMBER_KEY = 'level-baahubali:climber';
+type Climber = { device: string; name?: string; level?: number };
+function readClimber(): Climber {
+  try {
+    const c = JSON.parse(localStorage.getItem(CLIMBER_KEY) ?? 'null') as Climber | null;
+    if (c?.device) return c;
+  } catch {}
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  return { device: [...bytes].map((b) => b.toString(36).padStart(2, '0')).join('').slice(0, 24) };
+}
+const writeClimber = (c: Climber) => {
+  try {
+    localStorage.setItem(CLIMBER_KEY, JSON.stringify(c));
+  } catch {}
+};
+const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+
+function HallList({ hall }: { hall: Hall | null }) {
+  if (!hall) return <p className="hall-empty">The hall is hidden in the clouds right now. Try again soon.</p>;
+  if (!hall.climbers.length) return <p className="hall-empty">Nobody has reached the top yet. Be the first.</p>;
+  return (
+    <ol className="hall-list">
+      {hall.climbers.map((c, i) => (
+        <li key={i}>
+          <b>{c.name}</b>
+          <span>
+            level {c.level} · {fmtDate(c.at)}
+            {c.firstAt !== c.at && <em> · first climbed {fmtDate(c.firstAt)}</em>}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+// Shown on the clear card of the highest released level: what's up here stays secret; climbers carve their name.
+function SummitCarve({ level, onCarved, onTyping }: { level: number; onCarved: () => void; onTyping: (on: boolean) => void }) {
+  const [climber] = useState(readClimber);
+  const [name, setName] = useState(climber.name ?? '');
+  const [state, setState] = useState<{ kind: 'idle' | 'busy' | 'error' | 'done'; msg?: string }>({ kind: 'idle' });
+  const carve = useCallback(
+    async (as: string) => {
+      setState({ kind: 'busy' });
+      try {
+        const r = await fetch('/api/summit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ device: climber.device, name: as, save: rawSave() }) });
+        const d = (await r.json()) as { name?: string; place?: number; error?: string };
+        if (!r.ok) return setState({ kind: 'error', msg: d.error ?? 'The stone would not take your name. Try again.' });
+        writeClimber({ device: climber.device, name: d.name, level });
+        setState({ kind: 'done', msg: `${d.name}, your name is carved in the Summit Hall · #${d.place}` });
+        onCarved();
+      } catch {
+        setState({ kind: 'error', msg: 'The mist swallowed that. Check your connection and try again.' });
+      }
+    },
+    [climber.device, level, onCarved],
+  );
+  // a returning climber who reaches a new top is re-carved with the name they used before
+  useEffect(() => {
+    if (climber.name && (climber.level ?? 0) < level) carve(climber.name);
+    else if (climber.name) setState({ kind: 'done', msg: `${climber.name}, your name is already carved in the Summit Hall.` });
+  }, [climber, level, carve]);
+
+  return (
+    <div className="panel summit-secret">
+      <p className="secret">You reached the top… for now.</p>
+      <small>What waits up here stays between climbers. Tell no one.</small>
+      {state.kind === 'done' ? (
+        <p className="carved">🏔 {state.msg}</p>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (state.kind !== 'busy') carve(name);
+          }}
+        >
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onFocus={() => onTyping(true)}
+            onBlur={() => onTyping(false)}
+            maxLength={18}
+            placeholder="Your name"
+            aria-label="Your name for the Summit Hall"
+            autoFocus
+          />
+          <button className="btn gold" disabled={state.kind === 'busy' || name.trim().length < 2}>
+            {state.kind === 'busy' ? 'CARVING…' : 'CARVE MY NAME'}
+          </button>
+        </form>
+      )}
+      {state.kind === 'error' && <p className="carve-error">{state.msg}</p>}
+    </div>
+  );
 }
 
 function ShareButton({ text }: { text: string }) {
@@ -173,6 +273,21 @@ export default function Home() {
   const [paused, setPaused] = useState(false);
   const [howTo, setHowTo] = useState(false);
   const [sound, setSoundState] = useState(true);
+  const [hall, setHall] = useState<Hall | null>(null);
+  const [hallOpen, setHallOpen] = useState(false);
+  const loadHall = useCallback(
+    () =>
+      fetch('/api/summit', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((h: Hall | null) => setHall(h))
+        .catch(() => setHall(null)),
+    [],
+  );
+  // typing a name must not feed Space and arrows to the game
+  const typing = useCallback((on: boolean) => {
+    const kb = game.current?.input.keyboard;
+    if (kb) kb.preventDefault = !on;
+  }, []);
   const bg = (key: string) => (art[key] ? { backgroundImage: `url(/assets/${art[key]})` } : undefined);
   useTick(30_000); // countdowns; the play timer re-renders from the scene's ticks
 
@@ -194,6 +309,7 @@ export default function Home() {
     const onVisible = () => document.visibilityState === 'visible' && refreshDay();
     document.addEventListener('visibilitychange', onVisible);
     setSoundState(soundOn());
+    loadHall();
     // read the art list ourselves so screen art starts loading before the game engine boots
     fetch('/assets/manifest.json', { cache: 'no-cache' })
       .then((r) => r.json())
@@ -204,7 +320,7 @@ export default function Home() {
       })
       .catch(() => {});
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, []);
+  }, [loadHall]);
 
   useEffect(() => {
     let cancelled = false;
@@ -289,6 +405,7 @@ export default function Home() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement) return; // typing a name for the Summit Hall
       if (screen === 'play' && e.key === 'Escape') togglePause();
       if (screen === 'play' && !paused && e.key.toLowerCase() === 'r' && level) goto(level.id);
       if (screen === 'clear' && e.key === 'Enter' && next && nextOpen) goto(next.id);
@@ -315,8 +432,9 @@ export default function Home() {
   const clearedCount = save ? Object.keys(save.cleared).length : 0;
   const continueId = save ? nextLevel(save, IDS) : 1;
   const continueLevel = LEVELS.find((l) => l.id === continueId)!;
-  const allDone = save ? IDS.every((id) => save.cleared[id]) : false;
   const firstLocked = LEVELS.find((l) => !isReleased(l, today));
+  const atTop = !!cleared && cleared.id === topLevel(today).id;
+  const standingAtTop = !!save?.cleared[topLevel(today).id];
 
   return (
     <main className="stage">
@@ -413,6 +531,16 @@ export default function Home() {
                 </b>
               </div>
             </div>
+            <button className="hall-btn" onClick={blurThen(() => (setHallOpen((v) => !v), loadHall()))} aria-expanded={hallOpen}>
+              🏔 Summit Hall · <b>{hall?.count ?? '…'}</b>
+            </button>
+            {hallOpen && (
+              <div className="panel hall">
+                <h3>The Summit Hall</h3>
+                <small>Everyone who reached the top and saw what waits there.</small>
+                <HallList hall={hall} />
+              </div>
+            )}
           </div>
           <nav className="menu">
             <button
@@ -426,8 +554,16 @@ export default function Home() {
             >
               <Svg d="play" /> {clearedCount ? `CONTINUE · LEVEL ${continueId}` : 'START CLIMB'}
             </button>
-            {allDone && <p className="menu-note">You cleared every level the mist has revealed. The mountain keeps growing.</p>}
-            {!allDone && !isReleased(continueLevel, today) && <p className="menu-note">Level {continueId} emerges from the mist in {fmtCountdown(releaseIn(continueLevel.releaseDay, today))}</p>}
+            {standingAtTop ? (
+              <p className="menu-note">
+                You stand at the top… for now.{firstLocked && ` Level ${firstLocked.id} emerges in ${fmtCountdown(releaseIn(firstLocked.releaseDay, today))}.`}{' '}
+                <button className="link" onClick={() => (setHallOpen(true), loadHall())}>
+                  See the Summit Hall
+                </button>
+              </p>
+            ) : (
+              !isReleased(continueLevel, today) && <p className="menu-note">Level {continueId} emerges from the mist in {fmtCountdown(releaseIn(continueLevel.releaseDay, today))}</p>
+            )}
             <button className="btn dark" onClick={blurThen(() => setScreen('map'))}>
               <Svg d="map" /> LEVELS
             </button>
@@ -526,6 +662,7 @@ export default function Home() {
                 <b className="gold">{fmtTime(cleared.ms)}</b>
               </div>
             </div>
+            {atTop && <SummitCarve level={cleared.id} onCarved={loadHall} onTyping={typing} />}
             {next && nextOpen ? (
               <button className="btn gold" onClick={blurThen(() => goto(next.id))} autoFocus>
                 LEVEL {next.id} <Svg d="play" />

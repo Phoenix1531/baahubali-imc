@@ -41,9 +41,10 @@ function sanitize(s: Record<string, unknown>): Save {
   return out;
 }
 
-export function loadSave(): Save {
+// Verifies and sanitizes a stored save string; the server uses it too, to check a summit claim.
+export function readSave(raw: string | null): Save {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    const s = JSON.parse(raw ?? 'null');
     if (s?.version === 2) return sanitize(s); // saves from before sealing: accepted once, sealed on the next write
     if (s?.version !== 3) return emptySave();
     const { sig, ...data } = s;
@@ -53,6 +54,22 @@ export function loadSave(): Save {
     return emptySave();
   }
 }
+
+export function loadSave(): Save {
+  try {
+    return readSave(localStorage.getItem(KEY));
+  } catch {
+    return emptySave(); // storage blocked
+  }
+}
+
+export const rawSave = () => {
+  try {
+    return localStorage.getItem(KEY) ?? '';
+  } catch {
+    return '';
+  }
+};
 
 export function saveSave(s: Save) {
   try {
