@@ -1,0 +1,10 @@
+node_modules
+.next
+.env*.local
+next-env.d.ts
+*.tsbuildinfo
+.playwright-mcp
+.claude
+.open-next
+.wrangler
+.dev.vars
