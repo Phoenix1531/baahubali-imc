@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  devIndicators: false, // keeps dev screenshots identical to the live site
   async headers() {
     return [
       {
