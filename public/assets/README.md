@@ -1,6 +1,6 @@
 # Painted art slots
 
-Drop images here, then list them in `manifest.json`: a bare key means `<key>.png`; add the extension for other formats (opaque art is much smaller as `.jpg`), e.g.
+Drop images here (WebP preferred; originals live in `../../art-src`), then list them in `manifest.json`. A bare key means `<key>.png`; otherwise include the extension, e.g.
 
 ```json
 ["shiva-idle", "shiva-run1", "shiva-run2", "shiva-jump", "avantika", "bg-mid.jpg", "start-bg.jpg"]

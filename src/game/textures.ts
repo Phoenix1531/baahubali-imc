@@ -131,6 +131,21 @@ export function createTextures(scene: Phaser.Scene) {
     g.fillStyle(0x5f8f3a).fillEllipse(20, 4, 14, 5);
   });
   make(scene, 'leaf', 10, 6, (g) => g.fillStyle(0x7fb24a).fillEllipse(5, 3, 10, 5));
+  // sharpened bamboo stakes, tiled along a row (18 tall)
+  make(scene, 'spike', 20, 18, (g) => {
+    g.fillStyle(0x8a6a3a).fillTriangle(0, 18, 10, 0, 20, 18);
+    g.fillStyle(0xc9a46a).fillTriangle(4, 18, 10, 3, 11, 18);
+    g.fillStyle(0xe8e1d2).fillTriangle(8, 5, 10, 0, 12, 5);
+  });
+  // stone archway with a blue butterfly glow: the level exit (44×72)
+  make(scene, 'gate', 44, 72, (g) => {
+    g.fillStyle(0x5aa8ff, 0.35).fillEllipse(22, 44, 30, 50);
+    g.fillStyle(0x9fd0ff, 0.5).fillEllipse(22, 46, 16, 34);
+    g.fillStyle(0x6e675c).fillRect(0, 12, 8, 60).fillRect(36, 12, 8, 60);
+    g.fillStyle(0x8b8273).fillRect(0, 4, 44, 10).fillRect(4, 0, 36, 6);
+    g.fillStyle(0x4f4a42).fillRect(2, 20, 4, 2).fillRect(38, 34, 4, 2).fillRect(2, 50, 4, 2);
+    g.fillStyle(0x2f6bff).fillTriangle(22, 30, 14, 24, 15, 34).fillTriangle(22, 30, 30, 24, 29, 34);
+  });
   // tileable sideways water flow for current zones
   make(scene, 'flow', 128, 64, (g) => {
     for (let i = 0; i < 14; i++) {

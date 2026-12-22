@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { ClimbScene } from './ClimbScene';
+import { LevelScene } from './LevelScene';
 
 export function createGame(parent: HTMLElement) {
   return new Phaser.Game({
@@ -11,6 +11,6 @@ export function createGame(parent: HTMLElement) {
     antialias: true,
     physics: { default: 'arcade', arcade: { gravity: { x: 0, y: 900 }, debug: false } },
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    scene: [ClimbScene],
+    scene: [LevelScene],
   });
 }
