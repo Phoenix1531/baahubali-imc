@@ -2,9 +2,15 @@
 
 > Every level lies. Nobody knows what waits at the top.
 
+**Play:** https://level-baahubali.live
+
 A troll platformer in the browser. Shiva climbs the great waterfall toward Avantika, one single-screen level at a time, and every level hides a trick: floors that drop, spikes that wake up, gates that run away, thorns that only appear if you jump. You die, you retry instantly, you learn the trick, and you climb on.
 
 Inspired by **Level Devil** (learnable troll traps), **Getting Over It** (stubborn persistence) and **Candy Crush** (a long map of numbered levels), set in the waterfall world of *Baahubali: The Beginning*.
+
+## Story
+
+First-time players get a six-panel illustrated intro before level 1: who Shiva is, why he keeps climbing, and who he glimpsed above the falls. It's skippable and can be replayed from **STORY** on the menu. The script is in `src/game/story.ts`.
 
 ## Why you come back
 

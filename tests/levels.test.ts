@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, type Level, type Obj } from '../src/game/levels.ts';
-import { isUnlocked, nextLevel, recordClear, recordDeath, type Save } from '../src/game/save.ts';
+import { LEVELS, minClearMs, type Level, type Obj } from '../src/game/levels.ts';
+import { emptySave, isUnlocked, nextLevel, recordClear, recordDeath, type Save } from '../src/game/save.ts';
 
 test('level data is consistent', () => {
   assert.deepEqual(LEVELS.map((l) => l.id), LEVELS.map((_, i) => i + 1));
@@ -13,6 +13,8 @@ test('level data is consistent', () => {
     assert.ok(l.objects.some((o) => o.kind === 'exit'), `level ${l.id}: no exit`);
     const [sx, sy] = l.start;
     assert.ok(l.objects.some((o) => o.kind === 'solid' && !o.hidden && o.y === sy && sx >= o.x && sx <= o.x + o.w), `level ${l.id}: start not on ground`);
+    assert.ok(finalLayout(l).every((o) => o.y >= 0) && l.objects.every((o) => o.y >= 0), `level ${l.id}: something sits above the screen's ceiling`);
+    assert.ok(minClearMs(l) > 0, `level ${l.id}: no minimum clear time`);
   }
 });
 
@@ -75,7 +77,7 @@ test('every level can be cleared once you know its traps', () => {
 });
 
 test('save: deaths count until a clear, then levels unlock in order', () => {
-  let s: Save = { version: 2, cleared: {}, deathsNow: {}, totalDeaths: 0 };
+  let s: Save = emptySave();
   const ids = [1, 2, 3];
   s = recordDeath(recordDeath(s, 1), 1);
   s = recordClear(s, 1, 5000);

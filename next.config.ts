@@ -4,8 +4,9 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        // game art: cache for a day, then revalidate in the background (file names don't carry hashes)
-        source: '/assets/:path*',
+        // game art: cache for a day. When art changes, bump its ?v= in manifest.json (and the preload in layout.tsx);
+        // the manifest itself is not cached, so players pick up the new URL on their next visit.
+        source: '/assets/:file(.*\\.webp)',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }],
       },
     ];

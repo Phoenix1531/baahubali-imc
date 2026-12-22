@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { CHAPTERS, LEVELS, ghostTells, type Level, type Obj, type Trap } from './levels';
-import { loadSave, recordClear, recordDeath, saveSave } from './save';
+import { allowedLevel, loadSave, recordClear, recordDeath, saveSave, startTry } from './save';
 import { createTextures } from './textures';
 import { play, startAmbience } from './sfx';
 
@@ -68,7 +68,9 @@ export class LevelScene extends Phaser.Scene {
   private prevVy = 0;
   private lastDust = 0;
   private dust!: Phaser.GameObjects.Particles.ParticleEmitter;
-  private startedAt = 0;
+  private elapsed = 0; // play time only: the scene clock keeps running through pauses, this doesn't
+  private counted = false; // the try has started for real (moved, or 1 s passed), so leaving it costs a death
+  private lastTick = 0;
   private water?: Phaser.GameObjects.Rectangle;
   private waterSurface?: Phaser.GameObjects.TileSprite;
   private mirrors: Phaser.Geom.Rectangle[] = [];
@@ -81,7 +83,7 @@ export class LevelScene extends Phaser.Scene {
   }
 
   init(data: InitData) {
-    this.level = LEVELS.find((l) => l.id === data.level) ?? LEVELS[0];
+    this.level = allowedLevel(loadSave(), data.level ?? 1); // the scene enforces unlocks, not just the map UI
     this.state = data.play ? 'play' : 'idle';
     this.things = new Map();
     this.defs = new Map();
@@ -98,14 +100,17 @@ export class LevelScene extends Phaser.Scene {
     this.leaves = undefined;
     this.gusting = false;
     this.endEncounter = undefined;
+    this.counted = false;
+    this.lastTick = 0;
+    this.elapsed = 0;
   }
 
   preload() {
     if (painted) return;
-    this.load.json('art-manifest', '/assets/manifest.json');
+    this.load.json('art-manifest', `/assets/manifest.json?t=${Date.now()}`); // never a stale list of art versions
     this.load.once('filecomplete-json-art-manifest', (_k: string, _t: string, data: unknown) => {
       const entries = Array.isArray(data) ? data.filter((k): k is string => typeof k === 'string') : [];
-      listed = Object.fromEntries(entries.map((e) => [e.replace(/\.(png|jpe?g|webp)$/, ''), /\.\w+$/.test(e) ? e : `${e}.png`]));
+      listed = Object.fromEntries(entries.map((e) => [e.split(/[.?]/)[0], e.includes('.') ? e : `${e}.png`]));
       for (const [k, file] of Object.entries(listed)) if (GAME_ART.includes(k)) this.load.image(k, `/assets/${file}`);
     });
   }
@@ -117,8 +122,8 @@ export class LevelScene extends Phaser.Scene {
     }
     const cam = this.cameras.main;
     cam.setZoom(ZOOM).setBounds(0, 0, W, H).centerOn(W / 2, H / 2);
-    this.physics.world.setBounds(0, -200, W, H + 400);
-    this.physics.world.setBoundsCollision(true, true, false, false);
+    this.physics.world.setBounds(0, 0, W, H + 400); // a ceiling at the screen top: no walking over traps off-camera
+    this.physics.world.setBoundsCollision(true, true, true, false);
 
     this.drawBackground();
     const solids = this.physics.add.group({ allowGravity: false, immovable: true });
@@ -165,17 +170,15 @@ export class LevelScene extends Phaser.Scene {
     this.keys = kb.addKeys({ left: K.LEFT, right: K.RIGHT, a: K.A, d: K.D, up: K.UP, w: K.W, space: K.SPACE, enter: K.ENTER }) as typeof this.keys;
 
     const ev = this.game.events;
-    const onGoto = (d: { level: number }) => this.scene.restart({ level: d.level, play: true } satisfies InitData);
-    const onMenu = () => this.scene.restart({ level: this.level.id, play: false } satisfies InitData);
+    const onGoto = (d: { level: number }) => (this.abandon(), this.scene.restart({ level: d.level, play: true } satisfies InitData));
+    const onMenu = () => (this.abandon(), this.scene.restart({ level: this.level.id, play: false } satisfies InitData));
     const onSkip = () => this.endEncounter?.();
     ev.on('goto', onGoto);
     ev.on('menu', onMenu);
     ev.on('skip', onSkip);
     this.events.once('shutdown', () => (ev.off('goto', onGoto), ev.off('menu', onMenu), ev.off('skip', onSkip)));
 
-    this.startedAt = this.time.now;
     ev.emit('level-ready', {
-      art: listed,
       portrait: (portraitUrl ||= this.textures.getBase64(painted.has('portrait') ? 'portrait' : 'shiva-idle')),
       portraitPainted: painted.has('portrait'),
     });
@@ -238,7 +241,7 @@ export class LevelScene extends Phaser.Scene {
     if ('x' in w) return p.x > w.x;
     if ('xl' in w) return p.x < w.xl;
     if ('touch' in w) return this.standingOn === w.touch;
-    if ('after' in w) return this.time.now - this.startedAt >= w.after;
+    if ('after' in w) return this.elapsed >= w.after;
     if ('above' in w) return p.body.bottom < w.above;
     const o = this.things.get(w.near);
     return !!o && Phaser.Math.Distance.Between(p.x, p.y, o.x, o.y) < w.dist;
@@ -298,10 +301,19 @@ export class LevelScene extends Phaser.Scene {
     }
     const dt = delta / 1000;
     const body = this.player.body;
+    const elapsed = (this.elapsed += delta);
+    if (!this.counted && (elapsed > 1000 || body.velocity.x !== 0 || body.velocity.y < 0)) {
+      this.counted = true;
+      saveSave(startTry(loadSave(), this.level.id)); // a reload from here on still counts the death
+    }
+    if (time - this.lastTick >= 250) {
+      this.lastTick = time;
+      this.game.events.emit('tick', { ms: Math.round(elapsed) }); // the HUD shows the same clock that gets saved
+    }
 
     for (const t of this.level.traps ?? []) if (!this.fired.has(t) && this.holds(t)) this.fire(t);
 
-    if (this.water && this.level.water && time - this.startedAt > this.level.water.delay) {
+    if (this.water && this.level.water && elapsed > this.level.water.delay) {
       this.water.y -= this.level.water.speed * dt;
       this.waterSurface!.setY(this.water.y - 300).tilePositionX += 1;
       if (body.bottom > this.water.y - 300 + 10) return this.die('water');
@@ -309,7 +321,7 @@ export class LevelScene extends Phaser.Scene {
 
     const wind = this.level.wind;
     if (wind) {
-      const phase = (time - this.startedAt) % wind.periodMs;
+      const phase = elapsed % wind.periodMs;
       const warning = phase > wind.periodMs - 700; // leaves fly before the gust hits
       const gust = phase < wind.gustMs;
       this.leaves!.emitting = warning || gust;
@@ -356,6 +368,14 @@ export class LevelScene extends Phaser.Scene {
     if (this.player.y > H + 60) this.die('fall');
   }
 
+  // Restarting or leaving mid-try is a death, so R can't erase a doomed fall.
+  private abandon() {
+    if (this.state !== 'play' || !this.counted) return;
+    const save = recordDeath(loadSave(), this.level.id);
+    saveSave(save);
+    this.game.events.emit('death', { id: this.level.id, deaths: save.deathsNow[this.level.id], total: save.totalDeaths, quip: null });
+  }
+
   die(cause: 'spike' | 'water' | 'fall' | 'crush') {
     if (this.state !== 'play') return;
     this.state = 'dead';
@@ -387,7 +407,7 @@ export class LevelScene extends Phaser.Scene {
   private clear(gate: Thing) {
     if (this.state !== 'play') return;
     this.state = 'clear';
-    const ms = Math.round(this.time.now - this.startedAt);
+    const ms = Math.round(this.elapsed);
     this.player.body.setVelocity(0, 0).setAcceleration(0, 0).setAllowGravity(false);
     (gate.body as Body).setVelocity(0, 0);
     play('chime');

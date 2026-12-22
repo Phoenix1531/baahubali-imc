@@ -261,3 +261,20 @@ export const daysSince = (from: string, to: string) => {
 };
 
 export const isReleased = (lvl: Level, todayKey: string) => daysSince(LAUNCH, todayKey) >= lvl.releaseDay;
+
+// Days roll over at IST midnight for everyone, so the server and every browser agree on what is released.
+const IST_MS = 5.5 * 3_600_000;
+export const dayKeyAt = (ms = Date.now()) => new Date(ms + IST_MS).toISOString().slice(0, 10);
+export const msUntilNextDay = (ms = Date.now()) => 86_400_000 - ((ms + IST_MS) % 86_400_000);
+
+// The fastest clear a save may claim: half the time to run straight to the nearest spot the gate can be in.
+// Half, because moving floors can carry Shiva faster than he runs. It only rejects impossible times.
+const RUN_SPEED = 220; // PLAYER.moveSpeed in LevelScene
+export function minClearMs(l: Level) {
+  const gate = l.objects.find((o) => o.kind === 'exit')!;
+  let x = gate.x + gate.w / 2;
+  const spots = [x];
+  for (const t of l.traps ?? []) if (t.move && t.targets.includes(gate.id)) spots.push((x += t.move[0]));
+  const dist = Math.min(...spots.map((s) => Math.abs(s - l.start[0])));
+  return Math.floor(((dist / RUN_SPEED) * 1000) / 2);
+}

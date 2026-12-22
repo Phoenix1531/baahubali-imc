@@ -25,3 +25,5 @@ The canvas renders at 2× (1920×1080 for a 960×540 world view), so supply art 
 | `start-bg` | Start screen illustration | 1920×1080 | Keep the left third calm for the title and the right third for the buttons. |
 | `fall-bg` | "You Fell!" illustration | 1920×1080 | Right half sits under the result card. |
 | `win-bg` | "You Made It!" illustration | 1920×1080 | Right half sits under the result card. |
+
+**Updating art on the live site:** art is cached by browsers for a day. When you replace a file, bump its version in `manifest.json` (e.g. `"start-bg.webp?v=3"`), and for `start-bg` also the preload link in `src/app/layout.tsx`. The manifest itself is never cached.

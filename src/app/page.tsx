@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type Phaser from 'phaser';
-import { dateKey, msUntilTomorrow } from '@/game/daily';
-import { CHAPTERS, LAUNCH, LEVELS, daysSince, isReleased } from '@/game/levels';
-import { isUnlocked, loadSave, nextLevel, type Save } from '@/game/save';
-import { setSound, soundOn } from '@/game/sfx';
+import { CHAPTERS, LAUNCH, LEVELS, daysSince, isReleased, msUntilNextDay } from '@/game/levels';
+import { isUnlocked, loadSave, nextLevel, noteServerDay, saveSave, settleAbandonedTry, type Save } from '@/game/save';
+import { play, setSound, soundOn } from '@/game/sfx';
+import { STORY, markStorySeen, storySeen } from '@/game/story';
 
 interface Cleared {
   id: number;
@@ -44,8 +44,8 @@ const Butterflies = () => (
 const IDS = LEVELS.map((l) => l.id);
 const fmtTime = (ms = 0) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
 const fmtCountdown = (ms: number) => (ms >= 86_400_000 ? `${Math.floor(ms / 86_400_000)}d ` : '') + `${Math.floor((ms % 86_400_000) / 3_600_000)}h ${String(Math.floor((ms % 3_600_000) / 60_000)).padStart(2, '0')}m`;
-// time until a level emerges from the mist (levels release at local midnight)
-const releaseIn = (releaseDay: number) => msUntilTomorrow() + (releaseDay - daysSince(LAUNCH, dateKey()) - 1) * 86_400_000;
+// time until a level emerges from the mist (levels release at IST midnight, by the server's day)
+const releaseIn = (releaseDay: number, today: string) => msUntilNextDay() + (releaseDay - daysSince(LAUNCH, today) - 1) * 86_400_000;
 
 function useTick(ms: number) {
   const [, set] = useState(0);
@@ -74,12 +74,95 @@ function ShareButton({ text }: { text: string }) {
   );
 }
 
+// The intro: one painted panel at a time; narration fades in line by line, then who speaks.
+function Story({ art, onDone }: { art: Record<string, string>; onDone: () => void }) {
+  const [idx, setIdx] = useState(0);
+  const [shown, setShown] = useState(0);
+  const panel = STORY[idx];
+  const total = panel.narration.length + (panel.dialogue?.length ?? 0);
+  const last = idx === STORY.length - 1;
+
+  useEffect(() => {
+    if (shown >= total) return;
+    const t = setTimeout(() => setShown((n) => n + 1), shown === 0 ? 500 : 1300);
+    return () => clearTimeout(t);
+  }, [shown, total]);
+
+  useEffect(() => {
+    // warm the next picture so the crossfade never waits on the network
+    const nextArt = STORY[idx + 1]?.art;
+    if (nextArt && art[nextArt]) new Image().src = `/assets/${art[nextArt]}`;
+    if (last) play('chime');
+  }, [idx, art, last]);
+
+  const advance = useCallback(() => {
+    if (shown < total) return setShown(total);
+    if (last) return onDone();
+    setIdx((i) => i + 1);
+    setShown(0);
+  }, [shown, total, last, onDone]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ([' ', 'Enter', 'ArrowRight'].includes(e.key)) (e.preventDefault(), advance());
+      if (e.key === 'Escape') onDone();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [advance, onDone]);
+
+  const lines = [...panel.narration.map((t) => ({ who: '', t })), ...(panel.dialogue ?? []).map((d) => ({ who: d.who, t: d.line }))];
+  return (
+    <div className="screen story" onClick={advance} role="dialog" aria-label="Story">
+      {STORY.map((p, i) => (
+        <div
+          key={i}
+          className={`story-art${i === idx ? ' on' : ''}${i % 2 ? ' drift-left' : ''}`}
+          style={art[p.art] && Math.abs(i - idx) <= 1 ? { backgroundImage: `url(/assets/${art[p.art]})` } : undefined}
+        />
+      ))}
+      <button className="story-skip" onClick={(e) => (e.stopPropagation(), onDone())}>
+        Skip ▸▸
+      </button>
+      <div className="story-band" key={idx}>
+        {lines.map((l, i) =>
+          l.who ? (
+            <p key={i} className={`story-say${i < shown ? ' in' : ''}`}>
+              <b>{l.who}</b> “{l.t}”
+            </p>
+          ) : (
+            <p key={i} className={`story-line${i < shown ? ' in' : ''}`}>
+              {l.t}
+            </p>
+          ),
+        )}
+        <div className="story-foot">
+          <span className="story-dots" aria-hidden="true">
+            {STORY.map((_, i) => (
+              <i key={i} className={i === idx ? 'on' : i < idx ? 'past' : ''} />
+            ))}
+          </span>
+          {last && shown >= total ? (
+            <button className="btn gold" onClick={(e) => (e.stopPropagation(), onDone())} autoFocus>
+              <Svg d="play" /> BEGIN THE CLIMB
+            </button>
+          ) : (
+            <span className="story-hint">{shown < total ? 'click to reveal' : 'click or Space to continue'}</span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Home() {
   const host = useRef<HTMLDivElement>(null);
   const game = useRef<Phaser.Game | null>(null);
-  const [screen, setScreen] = useState<'start' | 'map' | 'play' | 'clear'>('start');
+  const [screen, setScreen] = useState<'start' | 'map' | 'play' | 'clear' | 'story'>('start');
+  const [storyThen, setStoryThen] = useState<number | null>(null); // level to start after the intro, or null for the menu
   const [save, setSave] = useState<Save | null>(null);
-  const [level, setLevel] = useState<{ id: number; name: string; chapter: string; deaths: number; at: number } | null>(null);
+  const [level, setLevel] = useState<{ id: number; name: string; chapter: string; deaths: number } | null>(null);
+  const [elapsed, setElapsed] = useState(0);
   const [cleared, setCleared] = useState<Cleared | null>(null);
   const [quip, setQuip] = useState<{ text: string; n: number } | null>(null);
   const [portrait, setPortrait] = useState('');
@@ -91,20 +174,36 @@ export default function Home() {
   const [howTo, setHowTo] = useState(false);
   const [sound, setSoundState] = useState(true);
   const bg = (key: string) => (art[key] ? { backgroundImage: `url(/assets/${art[key]})` } : undefined);
-  useTick(screen === 'play' ? 250 : 30_000);
+  useTick(30_000); // countdowns; the play timer re-renders from the scene's ticks
 
   useEffect(() => {
-    setSave(loadSave());
+    const s = settleAbandonedTry(loadSave()); // before the game boots: a try left open by a reload is a death
+    saveSave(s);
+    setSave(s);
+    // released levels follow the server's day; offline, the last day it told us
+    const refreshDay = () =>
+      fetch('/api/today', { cache: 'no-store' })
+        .then((r) => r.json())
+        .then((d: { day?: unknown }) => {
+          const before = loadSave();
+          const after = noteServerDay(before, String(d.day));
+          if (after !== before) (saveSave(after), setSave(after));
+        })
+        .catch(() => {});
+    refreshDay();
+    const onVisible = () => document.visibilityState === 'visible' && refreshDay();
+    document.addEventListener('visibilitychange', onVisible);
     setSoundState(soundOn());
     // read the art list ourselves so screen art starts loading before the game engine boots
-    fetch('/assets/manifest.json')
+    fetch('/assets/manifest.json', { cache: 'no-cache' })
       .then((r) => r.json())
       .then((entries: unknown) => {
         if (!Array.isArray(entries)) return;
         const files = entries.filter((e): e is string => typeof e === 'string');
-        setArt(Object.fromEntries(files.map((e) => [e.replace(/\.(png|jpe?g|webp)$/, ''), /\.\w+$/.test(e) ? e : `${e}.png`])));
+        setArt(Object.fromEntries(files.map((e) => [e.split(/[.?]/)[0], e.includes('.') ? e : `${e}.png`])));
       })
       .catch(() => {});
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, []);
 
   useEffect(() => {
@@ -118,13 +217,13 @@ export default function Home() {
       game.current = g;
       if (process.env.NODE_ENV !== 'production') Object.assign(window, { __game: g }); // dev-only test handle
       const ev = g.events;
-      ev.on('level-ready', (d: { art: Record<string, string>; portrait: string; portraitPainted: boolean }) => {
-        setArt(d.art);
+      ev.on('level-ready', (d: { portrait: string; portraitPainted: boolean }) => {
         setPortrait(d.portrait);
         setPortraitPainted(d.portraitPainted);
       });
       ev.on('level-start', (d: { id: number; name: string; chapter: string; deaths: number }) => {
-        setLevel({ ...d, at: Date.now() });
+        setLevel(d);
+        setElapsed(0);
         setScreen('play');
         if (d.id !== shownId) {
           shownId = d.id;
@@ -133,8 +232,9 @@ export default function Home() {
           cardTimer = setTimeout(() => setTitleCard(null), 1500);
         }
       });
-      ev.on('death', (d: { deaths: number; quip: string }) => {
-        setQuip({ text: d.quip, n: ++quipN });
+      ev.on('tick', (d: { ms: number }) => setElapsed(d.ms));
+      ev.on('death', (d: { deaths: number; quip: string | null }) => {
+        if (d.quip) setQuip({ text: d.quip, n: ++quipN });
         setSave(loadSave());
       });
       ev.on('cleared', (d: Cleared) => {
@@ -184,7 +284,7 @@ export default function Home() {
   }, []);
 
   const next = cleared ? LEVELS.find((l) => l.id === cleared.id + 1) : undefined;
-  const today = dateKey();
+  const today = save?.serverDay ?? LAUNCH;
   const nextOpen = next && isReleased(next, today);
 
   useEffect(() => {
@@ -237,7 +337,7 @@ export default function Home() {
                 💀 <b>{save?.deathsNow[level.id] ?? 0}</b>
               </span>
               <span className="stat" title="Time">
-                ⏱ <b>{fmtTime(Date.now() - level.at)}</b>
+                ⏱ <b>{fmtTime(elapsed)}</b>
               </span>
               <SoundBtn />
               <button className="icon-btn" onClick={togglePause} aria-label="Pause">
@@ -286,9 +386,15 @@ export default function Home() {
           <div className="art" style={bg('start-bg')} />
           <Butterflies />
           <div className="title-block">
-            <h1>
-              <span className="pre">LEVEL</span>
-              <span className="the">BAAHUBALI</span>
+            <h1 className="epic" aria-label="Level Baahubali">
+              <span className="pre" aria-hidden="true">
+                <i />
+                LEVEL
+                <i />
+              </span>
+              <span className="the" aria-hidden="true" data-text="BAAHUBALI">
+                BAAHUBALI
+              </span>
             </h1>
             <p className="tagline">
               <i />
@@ -309,13 +415,24 @@ export default function Home() {
             </div>
           </div>
           <nav className="menu">
-            <button className="btn gold" onClick={blurThen(() => goto(continueId))} autoFocus>
+            <button
+              className="btn gold"
+              onClick={blurThen(() => {
+                // first-time players get the story before level 1
+                if (!clearedCount && !storySeen()) (setStoryThen(continueId), setScreen('story'));
+                else goto(continueId);
+              })}
+              autoFocus
+            >
               <Svg d="play" /> {clearedCount ? `CONTINUE · LEVEL ${continueId}` : 'START CLIMB'}
             </button>
             {allDone && <p className="menu-note">You cleared every level the mist has revealed. The mountain keeps growing.</p>}
-            {!allDone && !isReleased(continueLevel, today) && <p className="menu-note">Level {continueId} emerges from the mist in {fmtCountdown(releaseIn(continueLevel.releaseDay))}</p>}
+            {!allDone && !isReleased(continueLevel, today) && <p className="menu-note">Level {continueId} emerges from the mist in {fmtCountdown(releaseIn(continueLevel.releaseDay, today))}</p>}
             <button className="btn dark" onClick={blurThen(() => setScreen('map'))}>
               <Svg d="map" /> LEVELS
+            </button>
+            <button className="btn dark" onClick={blurThen(() => (setStoryThen(null), setScreen('story')))}>
+              <Svg d="book" /> STORY
             </button>
             <button className="btn dark" onClick={() => setHowTo((v) => !v)} aria-expanded={howTo}>
               <Svg d="book" /> HOW TO PLAY
@@ -336,15 +453,26 @@ export default function Home() {
             <br />
             and way too many falls.
           </p>
-          <p className="fine">Unofficial, non-commercial fan-game prototype.</p>
+          <p className="fine">level-baahubali.live · an unofficial, non-commercial fan game</p>
         </div>
+      )}
+
+      {screen === 'story' && (
+        <Story
+          art={art}
+          onDone={() => {
+            markStorySeen();
+            if (storyThen != null) goto(storyThen);
+            else setScreen('start');
+          }}
+        />
       )}
 
       {screen === 'map' && save && (
         <div className="screen map">
           <div className="art" style={bg('start-bg')} />
           <div className="map-col">
-            <h2 className="brush-title cream">The Climb</h2>
+            <h2 className="epic-title">The Climb</h2>
             <div className="summit">
               <div className="stone mist">?</div>
               <p>Nobody knows what waits above the clouds.</p>
@@ -366,7 +494,7 @@ export default function Home() {
                         title={released ? l.name : 'Still in the mist'}
                       >
                         <b>{released ? l.id : '🌫'}</b>
-                        <small>{!released ? fmtCountdown(releaseIn(l.releaseDay)) : done ? `💀 ${done.deaths}` : open ? 'next' : '🔒'}</small>
+                        <small>{!released ? fmtCountdown(releaseIn(l.releaseDay, today)) : done ? `💀 ${done.deaths}` : open ? 'next' : '🔒'}</small>
                       </button>
                     );
                   })}
@@ -409,7 +537,7 @@ export default function Home() {
                     <div>
                       <b>Level {next.id}</b> is still in the mist.
                     </div>
-                    <small>It emerges in {fmtCountdown(releaseIn(next.releaseDay))}. Come back and keep climbing.</small>
+                    <small>It emerges in {fmtCountdown(releaseIn(next.releaseDay, today))}. Come back and keep climbing.</small>
                   </>
                 ) : (
                   <>
@@ -419,11 +547,11 @@ export default function Home() {
                 )}
               </div>
             )}
-            <ShareButton text={`Level Baahubali\nLevel ${cleared.id} “${cleared.name}” cleared · 💀 ${cleared.deaths} · ⏱ ${fmtTime(cleared.ms)}\nWhat waits at the top? Nobody knows yet.`} />
+            <ShareButton text={`Level Baahubali\nLevel ${cleared.id} “${cleared.name}” cleared · 💀 ${cleared.deaths} · ⏱ ${fmtTime(cleared.ms)}\nWhat waits at the top? Nobody knows yet.\nhttps://level-baahubali.live`} />
             <button className="btn dark" onClick={blurThen(() => toMenu('map'))}>
               <Svg d="map" /> LEVELS
             </button>
-            {firstLocked && <p className="meta">New levels emerge every day · next in {fmtCountdown(releaseIn(firstLocked.releaseDay))}</p>}
+            {firstLocked && <p className="meta">New levels emerge every day · next in {fmtCountdown(releaseIn(firstLocked.releaseDay, today))}</p>}
           </div>
         </div>
       )}
