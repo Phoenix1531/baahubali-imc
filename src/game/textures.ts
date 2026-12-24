@@ -139,6 +139,11 @@ export function createTextures(scene: Phaser.Scene) {
   });
 
   // hazards
+  make(scene, 'coconut', 20, 20, (g) => {
+    g.fillStyle(0x6b4423).fillCircle(10, 10, 9);
+    g.fillStyle(0x8a5a30).fillCircle(8, 7, 4);
+    g.fillStyle(0x2a1a10).fillCircle(7, 12, 1.5).fillCircle(11, 13, 1.5).fillCircle(9, 15, 1.5);
+  });
   make(scene, 'boulder', 40, 40, (g) => {
     g.fillStyle(0x4a443c).fillCircle(20, 20, 19);
     g.fillStyle(0x6b6357).fillCircle(15, 14, 11);

@@ -112,8 +112,9 @@ Fall, and you're back **in half a second**. No lives. No game over. No loading s
 | **The Rainforest** | 1 Hello, Shiva · 2 Polite Spikes · 3 Trust Issues · 4 Coconut Catapult · 5 The Shy Gate · 6 Don't Look Down |
 | **The Waterfall Face** | 7 Branch Manager · 8 Three Lies · 9 High Tide · 10 Leap of Faith · 11 Heads Up |
 | **Above the Canopy** | 12 Backwards Day · 13 Double Bluff · 14 Gusty · 15 Gatekeeper · 16 Rug Pull · 17 Everything Moves · 18 The Mist |
+| **The Palm Ridge** | 19 Falling Fruit · 20 Palm Pinball · 21 Rotten Palm · 22 Coconut Shy · 23 Rolling Thorns · 24 Gale Force Palms · 25 Gate Chase · 26 Above the Clouds |
 
-Levels 14–18 release one per day after launch. What happens after 18? Nobody knows.
+The Palm Ridge brings coconuts that drop or bob on a beat, palm chains that fling you from crown to crown, and a palm that rots under you. What happens after 26? Nobody knows.
 
 ## Why I made this
 

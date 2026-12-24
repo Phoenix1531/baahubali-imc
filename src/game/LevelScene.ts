@@ -42,8 +42,9 @@ const QUIPS = [
 const CHAPTER_LINES: Record<number, string> = {
   6: 'Higher, Shiva. What waits above the clouds… you will have to see for yourself.',
   11: 'The mist is thicker up here. Even I do not remember what is at the top.',
-  13: 'The mist closes in for tonight. Come back when it thins, Shiva. I will be higher.',
-  18: 'You came this far. The rest of the mountain is still being written.',
+  13: 'The wind rises above the canopy, Shiva. Up here, nothing stays still.',
+  18: 'Beyond the mist, the palms. Up here even the trees throw things at you.',
+  26: 'You came this far. The rest of the mountain is still being written.',
 };
 
 type State = 'idle' | 'play' | 'dead' | 'clear' | 'encounter';
@@ -212,6 +213,10 @@ export class LevelScene extends Phaser.Scene {
       t = this.add.tileSprite(o.x + o.w / 2, o.y + o.h / 2, o.w, o.h, 'spike').setFlipY(!!o.down);
       spikes.add(t);
       (t.body as Body).setSize(o.w - 6, o.h - 6); // a little forgiving at the tips
+    } else if (o.kind === 'coconut') {
+      t = this.add.image(o.x + o.w / 2, o.y + o.h / 2, 'coconut');
+      spikes.add(t);
+      (t.body as Body).setSize(14, 14); // a little forgiving, like the thorns
     } else if (o.kind === 'exit') {
       t = this.add.image(o.x + o.w / 2, o.y + o.h / 2, 'gate').setDisplaySize(o.w, o.h);
       exits.add(t);
